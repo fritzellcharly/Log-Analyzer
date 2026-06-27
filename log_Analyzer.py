@@ -46,8 +46,8 @@ def rapport():
     view = research(patt, patterns)
     moreDetail = correlation(stats)
 
-    rapport = open('Rapport log.txt', 'w')
-    rapport.write("Rapport d'analyse du log\n".rjust(33))
+    rapport = open('log_Report.txt', 'w')
+    rapport.write("Log Analysis Report\n".rjust(31))
 
     for principalKey, principalValue in view.items():
         print(principalKey, ':', 'Number of alerts')

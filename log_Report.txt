@@ -1,4 +1,4 @@
-        Rapport d'analyse du log
+           Log Analysis Report
 
 Kinds : Number of alerts
 INFO.................................... : 17
