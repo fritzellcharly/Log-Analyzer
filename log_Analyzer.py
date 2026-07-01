@@ -1,94 +1,110 @@
 import re
-
-filepath = 'logs/logs.txt'
+import sys
 
 def openfile(file):
-    filetoOpen = open(file, 'r')
-    return filetoOpen
+    try:
+        filetoOpen = open(file, 'r', encoding='utf-8')
+        return filetoOpen
+    except FileNotFoundError:
+        print(f"(ERREUR) Fichier introuvable : {file}")
+        sys.exit(1)
 
-def research(logspattern, patternName):
+def analyze(filepath):
     events = {}
-    for search in openfile(filepath):
-        for pattern, patternN in zip(logspattern, patternName):
+    stats = {}
+
+    kd  = r'^\S+\s+\S+\s+(\w+)'
+    ass = r'^\S+\s+\S+\s+\S+\s+(\w+)'
+    msg = r'MSG="(.*?)"'
+    evt = r'EVENT=(\w+)'
+    tg  = r'TAG=(\w+)'
+    statPattern = r'^\S+\s+\S+\s+(\w+)\s+(\w+)'
+
+    patt     = [kd, ass, evt, tg, msg]
+    patterns = ['Kinds', 'Assets', 'Events', 'Tags', 'Messages']
+
+    filetoRead = openfile(filepath)
+    for search in filetoRead:
+        for pattern, patternN in zip(patt, patterns):
             reg = re.search(pattern, search)
             if reg:
                 match = reg.group(1)
                 events.setdefault(patternN, {})
                 events[patternN].setdefault(match, 0)
                 events[patternN][match] += 1
-    return events
- 
-def correlation(statPattern):
-    statistique = {}
-    for search1 in openfile(filepath):
-        statreg = re.search(statPattern, search1)
-        if statreg:
-            kindmatch = statreg.group(1)
-            assetmatch = statreg.group(2)
-            statistique.setdefault(kindmatch, {})
-            statistique[kindmatch].setdefault(assetmatch, 0)
-            statistique[kindmatch][assetmatch] += 1
-    return statistique
 
-def rapport():
-    kd = r'^\S+\s+\S+\s+(\w+)'
-    ass = r'^\S+\s+\S+\s+\S+\s+(\w+)'
-    msg = r'MSG="(.*?)"'
-    evt = r'EVENT=(\w+)'
-    tg = r'TAG=(\w+)'
-    stats = r'^\S+\s+\S+\s+(\w+)\s+(\w+)'
-    patt = [kd, ass, evt, tg, msg]
-    patterns = ['Kinds', 'Assets', 'Events', 'Tags', 'Messages']
-    totalLog = 0
-    maxalertKey = 0
+        statreg = re.search(statPattern, search)
+        if statreg:
+            kindmatch  = statreg.group(1)
+            assetmatch = statreg.group(2)
+            stats.setdefault(kindmatch, {})
+            stats[kindmatch].setdefault(assetmatch, 0)
+            stats[kindmatch][assetmatch] += 1
+
+    filetoRead.close()
+    return events, stats
+
+def writeReport(view, moreDetail, outputFile):
+    totalLog      = 0
+    maxalertKey   = None
     maxalertValue = 0
 
-    view = research(patt, patterns)
-    moreDetail = correlation(stats)
-
-    rapport = open('log_Report.txt', 'w')
-    rapport.write("Log Analysis Report\n".rjust(31))
+    reportFile = open(outputFile, 'w', encoding='utf-8')
+    reportFile.write("Log Analysis Report\n".rjust(31))
 
     for principalKey, principalValue in view.items():
         print(principalKey, ':', 'Number of alerts')
-        rapport.write('\n' + principalKey + ' : ' + 'Number of alerts' + '\n')
+        reportFile.write('\n' + principalKey + ' : ' + 'Number of alerts' + '\n')
         for secondaryKey, secondaryValue in principalValue.items():
             print(secondaryKey, ':', secondaryValue)
-            if secondaryValue >= maxalertValue:
+            if secondaryValue > maxalertValue:
                 maxalertValue = secondaryValue
-                maxalertKey = secondaryKey
-            rapport.write(secondaryKey.ljust(40, '.') + ' : ' + str(secondaryValue) + '\n')
+                maxalertKey   = secondaryKey
+            reportFile.write(secondaryKey.ljust(40, '.') + ' : ' + str(secondaryValue) + '\n')
         print('\nTop Occurrence')
-        rapport.write('\nTop Occurrence in ' + principalKey + '\n')
+        reportFile.write('\nTop Occurrence in ' + principalKey + '\n')
         print(maxalertKey, ':', maxalertValue)
-        rapport.write(maxalertKey + ' : ' + str(maxalertValue) + '\n')
-        maxalertKey = 0
+        reportFile.write(str(maxalertKey) + ' : ' + str(maxalertValue) + '\n')
+        maxalertKey   = None
         maxalertValue = 0
         print('')
-        
+
     print('\nMore Detail')
-    rapport.write('\nMore Detail\n')
+    reportFile.write('\nMore Detail\n')
     for morePrincipalKey, morePrincipalValue in moreDetail.items():
         print('')
         print(morePrincipalKey, ':', 'Number of assets')
-        rapport.write('\n' + morePrincipalKey + ' : ' + 'Number of assets'+'\n')
+        reportFile.write('\n' + morePrincipalKey + ' : ' + 'Number of assets' + '\n')
         for moreSecondaryKey, moreSecondaryValue in morePrincipalValue.items():
             print(moreSecondaryKey, ':', moreSecondaryValue)
-            if moreSecondaryValue >= maxalertValue:
+            if moreSecondaryValue > maxalertValue:
                 maxalertValue = moreSecondaryValue
-                maxalertKey = moreSecondaryKey
-            rapport.write(moreSecondaryKey.ljust(40, '.') + ' : ' + str(moreSecondaryValue)+'\n')
+                maxalertKey   = moreSecondaryKey
+            reportFile.write(moreSecondaryKey.ljust(40, '.') + ' : ' + str(moreSecondaryValue) + '\n')
             totalLog = totalLog + moreSecondaryValue
         print('\nTop Occurrence')
-        rapport.write('\nTop Occurrence in ' + morePrincipalKey + '\n')
+        reportFile.write('\nTop Occurrence in ' + morePrincipalKey + '\n')
         print(maxalertKey, ':', maxalertValue)
-        rapport.write(maxalertKey + ' : ' + str(maxalertValue) + '\n')
-        maxalertKey = 0
+        reportFile.write(str(maxalertKey) + ' : ' + str(maxalertValue) + '\n')
+        maxalertKey   = None
         maxalertValue = 0
 
     print('')
     print('Total number of log :', totalLog)
-    rapport.write('\n'+'Total number of log : '+str(totalLog))
+    reportFile.write('\n' + 'Total number of log : ' + str(totalLog))
+    reportFile.close()
     return None
-    
-rapport()
+
+def report():
+    if len(sys.argv) > 1:
+        filepath = sys.argv[1]
+    else:
+        filepath = 'logs/logs.txt'
+        
+    outputFile = 'log_Report.txt'
+
+    view, moreDetail = analyze(filepath)
+    writeReport(view, moreDetail, outputFile)
+    return None
+
+report()
